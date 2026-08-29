@@ -8,34 +8,45 @@
 #
 
 import os
-import random
 import socket
+import sys
 import time
 
 # Port l4d2 сервера. По умолчанию 27015
 sg_port = 27015
 
-# Максимальное количество игроков l4d2 сервера
-sg_max_players = 18
+#
+current_dir = os.path.dirname(os.path.abspath(__file__))
+os.chdir(current_dir)
 
 
 #
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+def log_message(message, log_time=True):
+    timestamp = time.strftime("[%Y-%m-%d %H:%M:%S]")
+    with open("l4d2.log", "a", encoding="utf-8") as f:
+        if log_time:
+            f.write(f"{timestamp} {message}\n")
+        else:
+            f.write(f"{message}\n")
+
+
+#
+if not sys.platform.startswith("linux"):
+    log_message("ERROR: Script only works on Linux systems")
+    sys.exit(1)
 
 
 #
 def check_l4d2():
-    with open("l4d2.log", "a") as f:
-        if os.path.exists("steamcmd"):
-            if os.path.isfile("l4d2.dat"):
-                f.write("cron canceled ")
-                return False
-            else:
-                return True
-        else:
-            f.write("\n./l4d2_install.sh\n")
+    if not os.path.exists("steamcmd"):
+        log_message("ERROR: ./l4d2_install.sh script or SteamCMD missing")
+        return False
 
-    return False
+    if os.path.isfile("l4d2.lock"):
+        log_message("Exit", False)
+        return False
+
+    return True
 
 
 #
@@ -56,7 +67,7 @@ def check_and_create_ip():
         try:
             with open(filename, "r") as f:
                 return f.read().strip()
-        except ():
+        except OSError:
             pass
 
     ip = get_server_ip()
@@ -95,56 +106,32 @@ def l4d2_live(ip, port):
 
 
 #
-def l4d2_screen_stop(name):
-    cmd = "ps -aef | grep -i '%s' | grep -v 'grep' | awk '{ print $2 }' > /tmp/hx_d"
-    os.system(cmd % name)
-    with open("/tmp/hx_d") as f:
-        for line in f:
-            os.system("screen -r {}.l4d2 -X quit".format(line.rstrip("\n")))
+def l4d2_setup_symlink():
+    src = os.path.abspath("steamcmd/linux32/steamclient.so")
+    dst = os.path.expanduser("~/.steam/sdk32/steamclient.so")
+
+    if not os.path.exists(src):
+        return
+
+    if os.path.lexists(dst):
+        return
+
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    try:
+        os.symlink(src, dst)
+        log_message(f"Symbolic link created: {src} -> {dst}")
+    except OSError as e:
+        log_message(f"ERROR: Failed to create symlink: {e}")
 
 
 #
-def l4d2_map_rand():
-    maps = [
-        "c1m1_hotel",
-        "c2m1_highway",
-        "c3m1_plankcountry",
-        "c4m1_milltown_a",
-        "c5m1_waterfront",
-        "c6m1_riverbank",
-        "c7m1_docks",
-        "c8m1_apartment",
-        "c9m1_alleys",
-        "c10m1_caves",
-        "c11m1_greenhouse",
-        "c12m1_hilltop",
-        "c13m1_alpinecreek",
-        "c14m1_junkyard",
-    ]
-    return random.choice(maps)
-
-
-#
-def l4d2_restart_update():
-    l4d2_screen_stop("screen -dmS")
-    time.sleep(4)
-    os.system(
-        "./steamcmd/steamcmd.sh +force_install_dir ./l4d2/ +login anonymous +app_update 222860 validate +quit"
-    )
-    time.sleep(2)
-    os.system(
-        "screen -dmS l4d2 ./steamcmd/l4d2/srcds_run -game left4dead2 -port {0} +map {1} -maxplayers {2} -secure +sv_lan 0 -tickrate 66".format(
-            sg_port, l4d2_map_rand(), sg_max_players
-        )
-    )
-
-
-#
-with open("l4d2.log", "a") as f1:
+if __name__ == "__main__":
     if check_l4d2():
         ip = check_and_create_ip()
         if l4d2_live(ip, sg_port):
-            f1.write("ok ")
+            log_message("OK", False)
         else:
-            f1.write(f"\ncron restart & start & update [{time.ctime()}]\n")
-            l4d2_restart_update()
+            l4d2_setup_symlink()
+            log_message("Cron restart & start & update")
+            script_path = os.path.join(current_dir, "l4d2_restart.py")
+            os.system(f'"{sys.executable}" "{script_path}"')
