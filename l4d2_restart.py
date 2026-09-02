@@ -18,6 +18,8 @@ sg_port = 27015
 # Максимальное количество игроков l4d2 сервера
 sg_max_players = 18
 
+# sg_taskset = "taskset -c 1"
+sg_taskset = ""
 #
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
@@ -83,9 +85,9 @@ def l4d2_restart_update():
         os.system(f"./steamcmd/steamcmd.sh +force_install_dir ./l4d2/ +login {l4d2_authorization()} +app_update 222860 validate +quit")
         time.sleep(2)
         os.system(
-            f"screen -dmS l4d2 ./steamcmd/l4d2/srcds_run -game left4dead2 -port {sg_port} +map {l4d2_map_rand()} -maxplayers {sg_max_players} -secure +sv_lan 0 -tickrate 66")
+            f"screen -dmS l4d2 {sg_taskset} ./steamcmd/l4d2/srcds_run -game left4dead2 -port {sg_port} +map {l4d2_map_rand()} -maxplayers {sg_max_players} -secure +sv_lan 0 -tickrate 66")
     except Exception as e:
-        log_message(f"ERROR: l4d2_restart_update() {e}")
+        log_message(f"ERROR: l4d2_restart_update {e}")
 
 
 #

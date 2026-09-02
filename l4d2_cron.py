@@ -17,6 +17,8 @@ sg_port = 27015
 
 #
 current_dir = os.path.dirname(os.path.abspath(__file__))
+script_path = os.path.join(current_dir, "l4d2_restart.py")
+
 os.chdir(current_dir)
 
 
@@ -78,25 +80,24 @@ def check_and_create_ip():
 
 #
 def l4d2_server(ip, port):
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.settimeout(5)
-        try:
-            s.connect((ip, port))
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(5)
             s.sendto(b"\xff\xff\xff\xffTSource Engine Query\0", (ip, port))
             s.recv(32)
             return True
-        except (socket.timeout, ConnectionError):
-            return False
+    except OSError:
+        return False
 
 
 #
 def l4d2_live(ip, port):
     if l4d2_server(ip, port):
         return True
-    else:
-        time.sleep(8)
-        if l4d2_server(ip, port):
-            return True
+
+    time.sleep(8)
+    if l4d2_server(ip, port):
+        return True
 
     time.sleep(8)
     if l4d2_server(ip, port):
@@ -133,5 +134,4 @@ if __name__ == "__main__":
         else:
             l4d2_setup_symlink()
             log_message("Cron restart & start & update")
-            script_path = os.path.join(current_dir, "l4d2_restart.py")
             os.system(f'"{sys.executable}" "{script_path}"')
